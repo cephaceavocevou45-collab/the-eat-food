@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "the-eat-food",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-26",
+  "vars": {
+    "FEDAPAY_ENV": "sandbox"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "the-eat-food",
+      // Replace this local placeholder with the ID returned by `wrangler d1 create`.
+      "database_id": "26f9dfaf-2a17-46ad-911f-2d2ff98ff3de"
+    }
+  ]
+}

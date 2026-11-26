@@ -19,3 +19,8 @@
   .main-nav.nav-open > a,
   .main-nav.nav-open .login-link { padding: 13px 2px; border-bottom: 1px solid #eee9df; }
 }
+.website-trap{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}
+.form-feedback{margin:12px 0;padding:11px 13px;border-radius:8px;font-size:13px;line-height:1.5}
+.form-feedback-error{color:#8b271b;background:#fff0ec;border:1px solid #f1c7bd}
+.form-feedback-success{color:#38542f;background:#edf4e8;border:1px solid #d2e1c8}
+button:disabled{opacity:.65;cursor:wait}

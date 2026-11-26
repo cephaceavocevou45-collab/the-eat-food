@@ -3,7 +3,22 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
-  "dependencies": { "@vitejs/plugin-react": "6.0.3", "vite": "8.1.4", "typescript": "5.9.3", "react": "19.2.7", "react-dom": "19.2.7", "react-router-dom": "7.18.1", "lucide-react": "1.24.0" },
-  "devDependencies": {}
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "worker:dev": "npm run build && npx wrangler@4 dev",
+    "db:local": "npx wrangler@4 d1 execute the-eat-food --local --file=./migrations/0001_initial.sql",
+    "db:remote": "npx wrangler@4 d1 execute the-eat-food --remote --file=./migrations/0001_initial.sql",
+    "deploy": "npm run build && npx wrangler@4 deploy"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "6.0.3",
+    "vite": "8.1.4",
+    "typescript": "5.9.3",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "react-router-dom": "7.18.1",
+    "lucide-react": "1.24.0"
+  }
 }

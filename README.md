@@ -1,36 +1,48 @@
 ﻿# THE EAT FOOD
 
-Site vitrine et maquette frontend de commande pour THE EAT FOOD à Cotonou. Projet React construit avec Vite.
+Site de commande de repas pour THE EAT FOOD à Cotonou. Frontend React/Vite, backend Cloudflare Workers et base de données Cloudflare D1.
 
-## Développement local
+## Développement
 
 ```sh
 npm install
 npm run dev
 ```
 
-Pour produire les fichiers statiques :
+Pour démarrer l’API Worker avec les assets, créer d’abord une base D1 locale :
 
 ```sh
-npm run build
-npm run preview
+npm run db:local
+npm run worker:dev
 ```
 
-La version à publier est générée dans `dist/`.
+Copier `.dev.vars.example` vers `.dev.vars`, puis renseigner les clés de test FedaPay. Les clés ne doivent jamais être ajoutées au dépôt.
 
-## Déploiement sur Cloudflare Pages
+## Déploiement Cloudflare
 
-Créer un projet Pages depuis le dépôt GitHub privé, puis configurer :
+1. Installer les dépendances (`npm install`) et se connecter avec `npx wrangler login`.
+2. Créer la base distante avec `npx wrangler d1 create the-eat-food`, puis remplacer `d1_databases[0].database_id` dans `wrangler.jsonc` par l’identifiant renvoyé.
+3. Initialiser le schéma : `npm run db:remote`.
+4. Ajouter les clés FedaPay depuis le terminal :
 
-- Commande de build : `npm run build`
-- Répertoire de sortie : `dist`
+   ```sh
+   npx wrangler secret put FEDAPAY_SECRET_KEY
+   npx wrangler secret put FEDAPAY_WEBHOOK_SECRET
+   ```
 
-Chaque push sur la branche configurée déclenchera un déploiement et Cloudflare fournira un lien public à partager au client. Le code source du dépôt restera privé.
+5. Garder `FEDAPAY_ENV` sur `sandbox` pour les essais. Après validation du compte marchand FedaPay, régler `FEDAPAY_ENV` sur `live` dans les variables Cloudflare et utiliser la clé API live ainsi que le secret du webhook live.
+6. Déployer avec `npm run deploy`.
+7. Dans FedaPay, déclarer le webhook HTTPS `https://<adresse-du-worker>/api/webhooks/fedapay` pour les événements de transaction.
 
-## Fonctionnalités
+Les assets de `dist/` sont servis avec l’API par le même Worker. Les routes frontend utilisent des URL hash pour fonctionner sur le domaine Workers et depuis un sous-chemin. Les demandes ne peuvent pas être envoyées depuis un fichier HTML local : il faut utiliser le site hébergé.
 
-- Accueil, catalogue, zones de livraison, événements, contact, espace livreur et confidentialité.
-- Navigation par URL avec hash, compatible avec les sous-chemins et l'ouverture du fichier HTML sur mobile.
-- Panier conservé dans `localStorage` lorsque le navigateur l'autorise.
+## Endpoints
 
-Les commandes et formulaires sont des démonstrations frontend : aucun paiement ni envoi de données n'est effectué. Les photos et polices chargées depuis des services externes nécessitent une connexion Internet.
+- `POST /api/orders` : recalcule les prix depuis le catalogue serveur, enregistre la commande puis crée une transaction FedaPay en XOF.
+- `GET /api/orders/:id/status` : vérifie le statut auprès de FedaPay avant de confirmer la commande.
+- `POST /api/webhooks/fedapay` : vérifie la signature FedaPay et met à jour le statut de paiement.
+- `POST /api/contact`, `/api/event-quotes`, `/api/driver-applications`, `/api/driver-access-requests`, `/api/newsletter` : enregistre les demandes dans D1.
+
+Les formulaires et commandes sont conservés dans les tables D1 et n’ont pas de route de lecture publique. Les candidatures livreur contiennent une date de naissance et les coordonnées d’une personne de confiance ; limite l’accès à la base aux personnes chargées du recrutement et applique une durée de conservation conforme aux règles de l’entreprise. L’espace livreur actuel permet de demander une activation ; il ne gère pas encore de comptes ni de connexion.
+
+Les commandes ne sont confirmées qu’après vérification côté serveur. Le retour navigateur seul n’est jamais considéré comme preuve de paiement.
