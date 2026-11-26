@@ -52,7 +52,7 @@ function Header({ cartCount, openCart, onLogin }) {
   useEffect(() => setMobile(false), [location.pathname]);
   const links = [['Le menu', '/menu'], ['Livraison', '/livraison'], ['Événements', '/evenements']];
   return <>
-    <div className="topline"><div className="container topline-inner"><span><MapPin size={13} /> Sainte Cécile, Cotonou</span><span className="top-hours"><Clock3 size={13} /> Tous les jours · 9h–20h</span><a href="tel:+2290157290905">Un renseignement ? <b>01 57 29 09 05</b></a></div></div>
+    <div className="topline"><div className="container topline-inner"><span><MapPin size={13} /> Sainte Cécile, Cotonou</span><span className="top-hours"><Clock3 size={13} /> Tous les jours · 9h–20h</span><a href="tel:+2290144600714">Un renseignement ? <b>01 44 60 07 14</b></a></div></div>
     <header className="site-header"><div className="container header-inner"><Brand /><nav className={mobile ? 'main-nav nav-open' : 'main-nav'}>{links.map(([label, to]) => <Link key={to} className={location.pathname === to ? 'nav-active' : ''} to={to}>{label}</Link>)}<a href="/#avis">Avis clients</a><button className="login-link" onClick={onLogin}>Mon compte</button></nav><div className="header-actions"><button className="cart-button" onClick={openCart}><ShoppingBag size={18} /><span>Mon panier</span><b>{cartCount}</b></button><button className="mobile-toggle" onClick={() => setMobile(!mobile)} aria-label="Ouvrir le menu">{mobile ? <X /> : <MenuIcon />}</button></div></div></header>
   </>;
 }
