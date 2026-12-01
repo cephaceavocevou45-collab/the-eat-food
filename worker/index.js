@@ -24,6 +24,50 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
 });
 
+function withSecurityHeaders(response, request) {
+  const headers = new Headers(response.headers);
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+  headers.set('x-frame-options', 'DENY');
+  headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  if (new URL(request.url).protocol === 'https:') {
+    headers.set('strict-transport-security', 'max-age=31536000');
+  }
+  if ((headers.get('content-type') || '').includes('text/html')) {
+    headers.set('content-security-policy', [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' https://images.unsplash.com data:",
+      "connect-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join('; '));
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+async function enforceRateLimit(request, env, bindingName) {
+  const limiter = env[bindingName];
+  const url = new URL(request.url);
+  const address = request.headers.get('cf-connecting-ip')
+    || (['localhost', '127.0.0.1', '::1'].includes(url.hostname) ? 'local-development' : '');
+  if (!limiter || !address) return json({ error: 'Protection anti-abus temporairement indisponible.' }, 503);
+
+  try {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address)));
+    const key = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const { success } = await limiter.limit({ key });
+    return success ? null : json({ error: 'Trop de demandes. Réessayez dans une minute.' }, 429);
+  } catch (error) {
+    console.error('Rate limiter unavailable', error);
+    return json({ error: 'Protection anti-abus temporairement indisponible.' }, 503);
+  }
+}
+
 function clean(value, max = 500) {
   return String(value ?? '').trim().slice(0, max);
 }
@@ -288,15 +332,16 @@ async function saveDriverAccess(body, env) {
   return json({ received: true }, 201);
 }
 
-export default {
-  async fetch(request, env) {
+async function handleRequest(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow: 'GET, POST, OPTIONS' } });
     if (request.method !== 'GET' && request.method !== 'POST') return json({ error: 'Méthode non autorisée.' }, 405);
 
-    const origin = request.headers.get('origin');
-    if (request.method === 'POST' && origin && origin !== url.origin) return json({ error: 'Origine non autorisée.' }, 403);
+    const isWebhook = url.pathname === '/api/webhooks/fedapay' && request.method === 'POST';
+    if (request.method === 'POST' && !isWebhook && request.headers.get('origin') !== url.origin) {
+      return json({ error: 'Origine non autorisée.' }, 403);
+    }
 
     try {
       if (url.pathname === '/api/health' && request.method === 'GET') {
@@ -304,7 +349,11 @@ export default {
       }
       if (url.pathname === '/api/orders' && request.method === 'POST') return await createOrder(request, env, url);
       const orderMatch = url.pathname.match(/^\/api\/orders\/([0-9a-f-]{36})\/status$/i);
-      if (orderMatch && request.method === 'GET') return await paymentStatus(orderMatch[1], env);
+      if (orderMatch && request.method === 'GET') {
+        const limited = await enforceRateLimit(request, env, 'STATUS_RATE_LIMITER');
+        if (limited) return limited;
+        return await paymentStatus(orderMatch[1], env);
+      }
       if (url.pathname === '/api/webhooks/fedapay' && request.method === 'POST') return await fedapayWebhook(request, env);
 
       const postRoutes = {
@@ -316,6 +365,8 @@ export default {
       };
       const handler = postRoutes[url.pathname];
       if (handler && request.method === 'POST') {
+        const limited = await enforceRateLimit(request, env, 'FORM_RATE_LIMITER');
+        if (limited) return limited;
         if (!env.DB) return json({ error: 'Base de données non configurée.' }, 503);
         const body = await readJson(request);
         if (!validateSubmission(body)) return json({ received: true }, 202);
@@ -327,5 +378,18 @@ export default {
       if (error instanceof SyntaxError) return json({ error: 'Corps JSON invalide.' }, 400);
       return json({ error: 'Une erreur est survenue. Réessayez plus tard.' }, 500);
     }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/orders' && request.method === 'POST') {
+      if (request.headers.get('origin') !== url.origin) {
+        return withSecurityHeaders(json({ error: 'Origine non autorisée.' }, 403), request);
+      }
+      const limited = await enforceRateLimit(request, env, 'ORDER_RATE_LIMITER');
+      if (limited) return withSecurityHeaders(limited, request);
+    }
+    return withSecurityHeaders(await handleRequest(request, env), request);
   },
 };

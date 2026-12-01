@@ -6,6 +6,23 @@
   "vars": {
     "FEDAPAY_ENV": "sandbox"
   },
+  "ratelimits": [
+    {
+      "name": "FORM_RATE_LIMITER",
+      "namespace_id": "271126101",
+      "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "ORDER_RATE_LIMITER",
+      "namespace_id": "271126102",
+      "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      "name": "STATUS_RATE_LIMITER",
+      "namespace_id": "271126103",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
